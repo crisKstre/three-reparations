@@ -410,6 +410,10 @@
             <form id="formReparacion" novalidate>
                 <div class="modal-cuerpo">
                     <div class="campo">
+                        <label>Servicio solicitado</label>
+                        <div id="repServicioNombre" style="padding:11px 14px;border-radius:8px;background:#eef2ff;color:#4863b8;font-weight:600;font-size:14px;">—</div>
+                    </div>
+                    <div class="campo">
                         <label for="repTipo">Tipo de dispositivo *</label>
                         <input type="text" id="repTipo" placeholder="Ej: Computador, Teléfono, Tablet...">
                     </div>
@@ -439,6 +443,57 @@
         </div>
     </div>
 
+    <!-- MODAL: catálogo de servicios (elegir antes de pedir cita) -->
+    <div class="modal-overlay" id="modalServicios">
+        <div class="modal-ventana" style="max-width: 660px;">
+            <div class="modal-header">
+                <h2><i class='bx bx-list-ul'></i> Elige un servicio</h2>
+                <button class="modal-cerrar" type="button" onclick="cerrarCatalogoServicios()"><i class='bx bx-x'></i></button>
+            </div>
+            <div class="modal-cuerpo">
+                <p style="font-size:14px;color:#555;margin:0 0 16px;">Selecciona el servicio que necesitas para iniciar tu solicitud.</p>
+                <div id="catalogoServicios" class="catalogo-grid"><p style="color:#888;">Cargando servicios...</p></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL: detalle de la reparación (con diagnóstico) para el cliente -->
+    <div class="modal-overlay" id="modalDetalleCliente">
+        <div class="modal-ventana" style="max-width: 520px;">
+            <div class="modal-header">
+                <h2><i class='bx bx-wrench'></i> Detalle de la reparación <span id="dc-id"></span></h2>
+                <button class="modal-cerrar" type="button" onclick="cerrarDetalleCliente()"><i class='bx bx-x'></i></button>
+            </div>
+            <div class="modal-cuerpo" style="max-height:70vh;overflow-y:auto;">
+                <p style="margin:4px 0;font-size:14px;"><strong>Servicio:</strong> <span id="dc-servicio">—</span></p>
+                <p style="margin:4px 0;font-size:14px;"><strong>Dispositivo:</strong> <span id="dc-dispositivo">—</span></p>
+                <p style="margin:4px 0;font-size:14px;"><strong>Estado:</strong> <span id="dc-estado">—</span></p>
+                <p style="margin:4px 0 14px;font-size:14px;"><strong>Problema:</strong> <span id="dc-descripcion">—</span></p>
+                <div id="dc-diagnostico-box" style="padding:14px;background:#f7f9fd;border:1px solid #e6e6e6;border-radius:10px;">
+                    <h4 style="margin:0 0 8px;font-size:14px;">Diagnóstico del técnico</h4>
+                    <div id="dc-diagnostico" style="font-size:13px;color:#444;">El técnico aún no ha registrado un diagnóstico.</div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn-modal secundario" onclick="cerrarDetalleCliente()">Cerrar</button>
+            </div>
+        </div>
+    </div>
+
+    <style>
+        .catalogo-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(185px, 1fr)); gap: 14px; max-height: 60vh; overflow-y: auto; }
+        .servicio-card { border: 1.5px solid #e6e6e6; border-radius: 12px; padding: 16px; display: flex; flex-direction: column; gap: 6px; }
+        .servicio-card:hover { border-color: #7494ec; box-shadow: 0 6px 16px rgba(116,148,236,.15); }
+        .servicio-card h4 { margin: 0; font-size: 15px; color: #333; }
+        .servicio-card .sc-cat { font-size: 12px; color: #888; }
+        .servicio-card .sc-desc { font-size: 13px; color: #555; flex: 1; }
+        .servicio-card .sc-precio { font-weight: 700; color: #4863b8; }
+        .servicio-card button { margin-top: 6px; background: #7494ec; color: #fff; border: none; padding: 8px; border-radius: 8px; font-weight: 600; cursor: pointer; font-family: inherit; font-size: 13px; }
+        .servicio-card button:hover { background: #5a7bd4; }
+        #tablaBody tr.fila-reparacion { cursor: pointer; }
+        #tablaBody tr.fila-reparacion:hover { background: #fafbff; }
+    </style>
+
     <!-- FOOTER -->
     <footer class="footer">
         © 2026 Three Reparations · Todos los derechos reservados
@@ -451,7 +506,8 @@
         document.getElementById('avatar').textContent = inicial;
         document.getElementById('nombreNavbar').textContent = nombre;
 
-        function cerrarSesion() {
+        async function cerrarSesion() {
+            try { await fetch('/api/logout', { method: 'POST' }); } catch (e) { /* noop */ }
             sessionStorage.removeItem('usuario');
             window.location.href = 'index.html';
         }
@@ -608,8 +664,11 @@
                 const tipoIcon   = esRepTerminada ? 'bx-wrench'  : 'bx-cart';
                 const estadoLabel = ESTADO_LABELS[f.estado] || f.estado || '—';
                 const estadoCls = f.estado || '';
+                const repClick = f.tipo === 'reparacion'
+                    ? `class="fila-reparacion" onclick="verDetalleReparacion(${f.id})" title="Ver detalle y diagnóstico"`
+                    : '';
                 return `
-                    <tr>
+                    <tr ${repClick}>
                         <td class="id">#${f.id}</td>
                         <td>
                             <span class="tipo ${tipoVisual}">
@@ -689,7 +748,42 @@
         const mensaje  = document.getElementById('modalMensaje');
         const btnEnviar = document.getElementById('btnEnviarReparacion');
 
-        document.getElementById('btnNuevaReparacion').addEventListener('click', abrirModalReparacion);
+        // Pedir reparación = primero elegir un servicio del catálogo
+        document.getElementById('btnNuevaReparacion').addEventListener('click', abrirCatalogoServicios);
+
+        const modalServicios = document.getElementById('modalServicios');
+        let servicioSeleccionadoId = null;
+        const _clp = new Intl.NumberFormat('es-CL', { style: 'currency', currency: 'CLP', maximumFractionDigits: 0 });
+
+        async function abrirCatalogoServicios() {
+            modalServicios.classList.add('activo');
+            const cont = document.getElementById('catalogoServicios');
+            cont.innerHTML = '<p style="color:#888;">Cargando servicios...</p>';
+            try {
+                const res = await fetch('/api/servicios');
+                const servicios = await res.json();
+                if (!Array.isArray(servicios) || servicios.length === 0) {
+                    cont.innerHTML = '<p style="color:#888;">No hay servicios disponibles.</p>'; return;
+                }
+                cont.innerHTML = servicios.map(s => `
+                    <div class="servicio-card">
+                        <h4>${escapeHtml(s.nombre)}</h4>
+                        <span class="sc-cat">${escapeHtml(s.categoria || 'General')}</span>
+                        <span class="sc-desc">${escapeHtml(s.descripcion || '')}</span>
+                        <span class="sc-precio">${_clp.format(Number(s.precio) || 0)}</span>
+                        <button type="button" onclick="elegirServicio(${s.id}, '${escapeHtml(s.nombre)}', '${escapeHtml(s.categoria || '')}')">Pedir cita</button>
+                    </div>`).join('');
+            } catch (err) { cont.innerHTML = '<p style="color:#dc2626;">Error al cargar los servicios.</p>'; }
+        }
+        function cerrarCatalogoServicios() { modalServicios.classList.remove('activo'); }
+        modalServicios.addEventListener('click', (e) => { if (e.target === modalServicios) cerrarCatalogoServicios(); });
+        function elegirServicio(id, nombre, categoria) {
+            servicioSeleccionadoId = id;
+            cerrarCatalogoServicios();
+            abrirModalReparacion();
+            document.getElementById('repServicioNombre').textContent = nombre;
+            if (categoria === 'Teléfono' || categoria === 'Computador') document.getElementById('repTipo').value = categoria;
+        }
 
         function abrirModalReparacion() {
             mensaje.textContent = '';
@@ -739,6 +833,11 @@
                 mensaje.className = 'modal-mensaje error';
                 return;
             }
+            if (!servicioSeleccionadoId) {
+                mensaje.textContent = 'Primero elige un servicio del catálogo.';
+                mensaje.className = 'modal-mensaje error';
+                return;
+            }
 
             btnEnviar.disabled = true;
             const textoOriginal = btnEnviar.innerHTML;
@@ -752,6 +851,7 @@
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({
                         usuario_id: usuarioCliente.id,
+                        servicio_id: servicioSeleccionadoId,
                         tipo: tipoInput,
                         marca,
                         modelo,
@@ -792,6 +892,41 @@
                 btnEnviar.innerHTML = textoOriginal;
             }
         });
+
+        // ====== Detalle de reparación con diagnóstico (cliente) ======
+        const modalDetalleCliente = document.getElementById('modalDetalleCliente');
+        function cerrarDetalleCliente() { modalDetalleCliente.classList.remove('activo'); }
+        modalDetalleCliente.addEventListener('click', (e) => { if (e.target === modalDetalleCliente) cerrarDetalleCliente(); });
+
+        async function verDetalleReparacion(id) {
+            document.getElementById('dc-id').textContent = '#' + id;
+            document.getElementById('dc-servicio').textContent = '—';
+            document.getElementById('dc-dispositivo').textContent = '—';
+            document.getElementById('dc-estado').textContent = '—';
+            document.getElementById('dc-descripcion').textContent = '—';
+            document.getElementById('dc-diagnostico').textContent = 'El técnico aún no ha registrado un diagnóstico.';
+            modalDetalleCliente.classList.add('activo');
+            try {
+                const res = await fetch(`/api/reparaciones/${id}`);
+                if (res.ok) {
+                    const r = await res.json();
+                    document.getElementById('dc-servicio').textContent = r.servicio_nombre || '—';
+                    document.getElementById('dc-dispositivo').textContent = `${r.marca || ''} ${r.modelo || ''}`.trim() || (r.equipo || '—');
+                    document.getElementById('dc-estado').textContent = (ESTADO_LABELS[r.estado] || r.estado || '—');
+                    document.getElementById('dc-descripcion').textContent = r.descripcion || '—';
+                }
+            } catch (e) { /* noop */ }
+            try {
+                const resD = await fetch(`/api/reparaciones/${id}/diagnostico`);
+                const d = resD.ok ? await resD.json() : null;
+                if (d && d.hallazgos) {
+                    document.getElementById('dc-diagnostico').innerHTML =
+                        `<p style="margin:4px 0;"><strong>Hallazgos:</strong> ${escapeHtml(d.hallazgos)}</p>`
+                        + (d.recomendaciones ? `<p style="margin:4px 0;"><strong>Recomendaciones:</strong> ${escapeHtml(d.recomendaciones)}</p>` : '')
+                        + (d.repuestos ? `<p style="margin:4px 0;"><strong>Repuestos:</strong> ${escapeHtml(d.repuestos)}</p>` : '');
+                }
+            } catch (e) { /* noop */ }
+        }
 
         // Inicial
         cargarTodo().then(() => {
