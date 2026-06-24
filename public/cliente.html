@@ -192,6 +192,44 @@
 
         .modal-mensaje.ok { color: #0f9d58; }
         .modal-mensaje.error { color: #dc2626; }
+
+        /* ====== Catálogo de servicios ====== */
+        .servicio-elegido {
+            padding: 11px 14px;
+            border-radius: 8px;
+            background: #eef2ff;
+            color: #4863b8;
+            font-weight: 600;
+            font-size: 14px;
+        }
+        .catalogo-intro { font-size: 14px; color: #555; margin: 0 0 16px; }
+        .catalogo-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(185px, 1fr));
+            gap: 14px;
+            max-height: 60vh;
+            overflow-y: auto;
+        }
+        .servicio-card {
+            border: 1.5px solid #e6e6e6;
+            border-radius: 12px;
+            padding: 16px;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+        .servicio-card:hover { border-color: #7494ec; box-shadow: 0 6px 16px rgba(116,148,236,.15); }
+        .servicio-card h4 { margin: 0; font-size: 15px; color: #333; }
+        .servicio-card .sc-cat { font-size: 12px; color: #888; }
+        .servicio-card .sc-desc { font-size: 13px; color: #555; flex: 1; }
+        .servicio-card .sc-precio { font-weight: 700; color: #4863b8; }
+        .servicio-card button {
+            margin-top: 6px;
+            background: #7494ec; color: #fff; border: none;
+            padding: 8px; border-radius: 8px; font-weight: 600; cursor: pointer;
+            font-family: inherit; font-size: 13px;
+        }
+        .servicio-card button:hover { background: #5a7bd4; }
     </style>
 </head>
 
@@ -303,6 +341,10 @@
             <form id="formReparacion" novalidate>
                 <div class="modal-cuerpo">
                     <div class="campo">
+                        <label>Servicio solicitado</label>
+                        <div id="repServicioNombre" class="servicio-elegido">—</div>
+                    </div>
+                    <div class="campo">
                         <label for="repTipo">Tipo de dispositivo *</label>
                         <input type="text" id="repTipo" placeholder="Ej: Computador, Teléfono, Tablet...">
                     </div>
@@ -332,6 +374,26 @@
         </div>
     </div>
 
+    <!-- ============================================ -->
+    <!-- MODAL: Catálogo de servicios (elegir primero) -->
+    <!-- ============================================ -->
+    <div class="modal-overlay" id="modalServicios">
+        <div class="modal-ventana" style="max-width: 660px;">
+            <div class="modal-header">
+                <h2><i class='bx bx-list-ul'></i> Elige un servicio</h2>
+                <button class="modal-cerrar" type="button" onclick="cerrarCatalogoServicios()">
+                    <i class='bx bx-x'></i>
+                </button>
+            </div>
+            <div class="modal-cuerpo">
+                <p class="catalogo-intro">Selecciona el servicio que necesitas para iniciar tu solicitud de reparación.</p>
+                <div id="catalogoServicios" class="catalogo-grid">
+                    <p style="color:#888;">Cargando servicios...</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <!-- FOOTER -->
     <footer class="footer">
         © 2026 Three Reparations · Todos los derechos reservados
@@ -350,7 +412,8 @@
         document.getElementById('infoRol').textContent = usuarioCliente.rol === 'cliente' ? 'Cliente' : usuarioCliente.rol;
         document.getElementById('infoId').textContent = '#' + usuarioCliente.id;
 
-        function cerrarSesion() {
+        async function cerrarSesion() {
+            try { await fetch('/api/logout', { method: 'POST' }); } catch (e) { /* noop */ }
             sessionStorage.removeItem('usuario');
             window.location.href = 'index.html';
         }
@@ -361,10 +424,66 @@
         const mensaje = document.getElementById('modalMensaje');
         const btnEnviar = document.getElementById('btnEnviarReparacion');
 
+        // Pedir reparación = primero elegir un servicio del catálogo
         document.getElementById('tarjetaReparacion').addEventListener('click', (e) => {
             e.preventDefault();
-            abrirModalReparacion();
+            abrirCatalogoServicios();
         });
+
+        // ====== Catálogo de servicios (se elige ANTES de ingresar los datos) ======
+        const modalServicios = document.getElementById('modalServicios');
+        let servicioSeleccionadoId = null;
+
+        async function abrirCatalogoServicios() {
+            modalServicios.classList.add('activo');
+            const cont = document.getElementById('catalogoServicios');
+            cont.innerHTML = '<p style="color:#888;">Cargando servicios...</p>';
+            try {
+                const res = await fetch('/api/servicios');
+                const servicios = await res.json();
+                if (!Array.isArray(servicios) || servicios.length === 0) {
+                    cont.innerHTML = '<p style="color:#888;">No hay servicios disponibles por ahora.</p>';
+                    return;
+                }
+                cont.innerHTML = servicios.map(s => `
+                    <div class="servicio-card">
+                        <h4>${escaparHtml(s.nombre)}</h4>
+                        <span class="sc-cat">${escaparHtml(s.categoria || 'General')}</span>
+                        <span class="sc-desc">${escaparHtml(s.descripcion || '')}</span>
+                        <span class="sc-precio">${formatearPrecio(s.precio)}</span>
+                        <button type="button" onclick="elegirServicio(${s.id}, '${escaparAttr(s.nombre)}', '${escaparAttr(s.categoria || '')}')">Pedir cita</button>
+                    </div>
+                `).join('');
+            } catch (err) {
+                cont.innerHTML = '<p style="color:#dc2626;">Error al cargar los servicios.</p>';
+            }
+        }
+
+        function cerrarCatalogoServicios() {
+            modalServicios.classList.remove('activo');
+        }
+        modalServicios.addEventListener('click', (e) => {
+            if (e.target === modalServicios) cerrarCatalogoServicios();
+        });
+
+        function elegirServicio(id, nombre, categoria) {
+            servicioSeleccionadoId = id;
+            cerrarCatalogoServicios();
+            abrirModalReparacion();
+            document.getElementById('repServicioNombre').textContent = nombre;
+            // Sugerimos el tipo de dispositivo según la categoría del servicio
+            if (categoria === 'Teléfono' || categoria === 'Computador') {
+                document.getElementById('repTipo').value = categoria;
+            }
+        }
+
+        function escaparHtml(s) {
+            return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+        }
+        function escaparAttr(s) { return escaparHtml(s); }
+        function formatearPrecio(n) {
+            return new Intl.NumberFormat('es-CL', { style: 'currency', currency: 'CLP', maximumFractionDigits: 0 }).format(Number(n) || 0);
+        }
 
         function abrirModalReparacion() {
             mensaje.textContent = '';
@@ -420,6 +539,11 @@
             mensaje.className = 'modal-mensaje error';
             return;
         }
+        if (!servicioSeleccionadoId) {
+            mensaje.textContent = 'Primero elige un servicio del catálogo.';
+            mensaje.className = 'modal-mensaje error';
+            return;
+        }
 
         // 3. Envío
         btnEnviar.disabled = true;
@@ -432,6 +556,7 @@
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
                     usuario_id: usuarioCliente.id,
+                    servicio_id: servicioSeleccionadoId,
                     tipo: tipoInput, // Usamos la variable que definimos arriba
                     marca,
                     modelo,
