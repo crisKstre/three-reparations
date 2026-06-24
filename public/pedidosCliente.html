@@ -419,11 +419,11 @@
                     </div>
                     <div class="campo">
                         <label for="repMarca">Marca *</label>
-                        <input type="text" id="repMarca" placeholder="Ej: Samsung, Apple...">
+                        <select id="repMarca"><option value="">Selecciona una marca…</option></select>
                     </div>
                     <div class="campo">
                         <label for="repModelo">Modelo *</label>
-                        <input type="text" id="repModelo" placeholder="Ej: iPhone 15, MacBook...">
+                        <select id="repModelo" disabled><option value="">Elige primero una marca…</option></select>
                     </div>
                     <div class="campo">
                         <label for="repDescripcion">Descripción del problema *</label>
@@ -499,6 +499,7 @@
         © 2026 Three Reparations · Todos los derechos reservados
     </footer>
 
+    <script src="marcas.js"></script>
     <script>
         // ====== Datos del usuario ======
         const nombre = usuarioCliente.nombre;
@@ -753,6 +754,7 @@
 
         const modalServicios = document.getElementById('modalServicios');
         let servicioSeleccionadoId = null;
+        inicializarMarcasModelos('repMarca', 'repModelo');
         const _clp = new Intl.NumberFormat('es-CL', { style: 'currency', currency: 'CLP', maximumFractionDigits: 0 });
 
         async function abrirCatalogoServicios() {
@@ -789,6 +791,7 @@
             mensaje.textContent = '';
             mensaje.className = 'modal-mensaje';
             form.reset();
+            reiniciarModelos('repModelo');
             modal.classList.add('activo');
             setTimeout(() => document.getElementById('repTipo').focus(), 100);
         }

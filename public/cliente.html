@@ -289,12 +289,12 @@
                 <p>Pide una nueva reparación o servicio técnico.</p>
             </a>
 
-            <a href="#" class="tarjeta">
+            <a href="#contacto" class="tarjeta">
                 <div class="tarjeta-icono">
                     <i class='bx bx-support'></i>
                 </div>
-                <h3>Soporte</h3>
-                <p>¿Necesitas ayuda? Contáctanos cuando quieras.</p>
+                <h3>Contáctanos</h3>
+                <p>¿Necesitas ayuda? Escríbenos por WhatsApp o redes.</p>
             </a>
         </div>
 
@@ -350,11 +350,11 @@
                     </div>
                     <div class="campo">
                         <label for="repMarca">Marca *</label>
-                        <input type="text" id="repMarca" placeholder="Ej: Samsung, Apple...">
+                        <select id="repMarca"><option value="">Selecciona una marca…</option></select>
                     </div>
                     <div class="campo">
                         <label for="repModelo">Modelo *</label>
-                        <input type="text" id="repModelo" placeholder="Ej: iPhone 15, MacBook...">
+                        <select id="repModelo" disabled><option value="">Elige primero una marca…</option></select>
                     </div>
                     <div class="campo">
                         <label for="repDescripcion">Descripción del problema *</label>
@@ -394,11 +394,29 @@
         </div>
     </div>
 
-    <!-- FOOTER -->
-    <footer class="footer">
-        © 2026 Three Reparations · Todos los derechos reservados
+    <!-- FOOTER / CONTACTO -->
+    <footer class="footer" id="contacto" style="scroll-margin-top:80px;">
+        <div style="display:flex;flex-wrap:wrap;gap:24px;justify-content:space-between;max-width:1100px;margin:0 auto;padding:24px 20px;text-align:left;">
+            <div>
+                <h3 style="margin:0 0 10px;font-size:16px;">Contáctanos</h3>
+                <p style="margin:5px 0;font-size:14px;"><i class='bx bxl-whatsapp' style="color:#25D366;"></i> WhatsApp: <a href="https://wa.me/56912345678" target="_blank" style="color:inherit;">+56 9 1234 5678</a></p>
+                <p style="margin:5px 0;font-size:14px;"><i class='bx bx-envelope'></i> contacto@threereparations.cl</p>
+                <p style="margin:5px 0;font-size:14px;"><i class='bx bx-map'></i> Talca, Chile · Lun a Vie 9:00–18:00</p>
+            </div>
+            <div>
+                <h4 style="margin:0 0 10px;font-size:14px;">Síguenos</h4>
+                <div style="display:flex;gap:16px;font-size:26px;">
+                    <a href="https://instagram.com" target="_blank" title="Instagram" style="color:inherit;"><i class='bx bxl-instagram'></i></a>
+                    <a href="https://facebook.com" target="_blank" title="Facebook" style="color:inherit;"><i class='bx bxl-facebook-circle'></i></a>
+                    <a href="https://tiktok.com" target="_blank" title="TikTok" style="color:inherit;"><i class='bx bxl-tiktok'></i></a>
+                    <a href="https://wa.me/56912345678" target="_blank" title="WhatsApp" style="color:#25D366;"><i class='bx bxl-whatsapp'></i></a>
+                </div>
+            </div>
+        </div>
+        <div style="text-align:center;padding:12px;border-top:1px solid rgba(0,0,0,.08);font-size:13px;">© 2026 Three Reparations · Todos los derechos reservados</div>
     </footer>
 
+    <script src="marcas.js"></script>
     <script>
         // ====== Datos del usuario ======
         const nombre = usuarioCliente.nombre;
@@ -433,6 +451,7 @@
         // ====== Catálogo de servicios (se elige ANTES de ingresar los datos) ======
         const modalServicios = document.getElementById('modalServicios');
         let servicioSeleccionadoId = null;
+        inicializarMarcasModelos('repMarca', 'repModelo');
 
         async function abrirCatalogoServicios() {
             modalServicios.classList.add('activo');
@@ -489,6 +508,7 @@
             mensaje.textContent = '';
             mensaje.className = 'modal-mensaje';
             form.reset();
+            reiniciarModelos('repModelo');
             modal.classList.add('activo');
             setTimeout(() => document.getElementById('repTipo').focus(), 100);
         }
