@@ -236,6 +236,19 @@
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
           <input id="search-input" type="text" placeholder="Buscar por ID, cliente o producto" />
         </div>
+        <select id="filtro-estado" style="padding:9px 11px;border:1px solid #e0e0e0;border-radius:8px;font-family:inherit;font-size:13px;">
+          <option value="">Todos los estados</option>
+          <option value="pendiente">Pendiente</option>
+          <option value="en_diagnostico">En diagnóstico</option>
+          <option value="en_reparacion">En reparación</option>
+          <option value="finalizado">Finalizado</option>
+          <option value="entregado">Entregado</option>
+          <option value="en_proceso">En proceso (pedido)</option>
+          <option value="listo">Listo (pedido)</option>
+          <option value="cancelado">Cancelado</option>
+        </select>
+        <input id="filtro-desde" type="date" title="Desde" style="padding:8px 10px;border:1px solid #e0e0e0;border-radius:8px;font-family:inherit;font-size:13px;">
+        <input id="filtro-hasta" type="date" title="Hasta" style="padding:8px 10px;border:1px solid #e0e0e0;border-radius:8px;font-family:inherit;font-size:13px;">
       </div>
 
       <div class="table-wrap">
@@ -402,6 +415,19 @@
             <p class="edit-msg" id="det-msg" style="margin: 12px 0 0; font-size: 12px;"></p>
           </div>
 
+          <!-- Diagnóstico técnico -->
+          <div style="margin-bottom: 18px; padding-bottom: 14px; border-bottom: 1px solid #e5e5e5;">
+            <h4 style="margin: 0 0 10px; font-size: 14px; font-weight: 600; color: #333;">Diagnóstico técnico</h4>
+            <label style="display:block; font-size:12px; color:#666; margin-bottom:4px;">Hallazgos *</label>
+            <textarea id="det-diag-hallazgos" rows="2" style="width:100%; padding:9px 12px; border:1.5px solid #e0e0e0; border-radius:6px; font-size:13px; box-sizing:border-box; font-family:inherit;"></textarea>
+            <label style="display:block; font-size:12px; color:#666; margin:8px 0 4px;">Recomendaciones</label>
+            <textarea id="det-diag-recomendaciones" rows="2" style="width:100%; padding:9px 12px; border:1.5px solid #e0e0e0; border-radius:6px; font-size:13px; box-sizing:border-box; font-family:inherit;"></textarea>
+            <label style="display:block; font-size:12px; color:#666; margin:8px 0 4px;">Repuestos</label>
+            <input id="det-diag-repuestos" style="width:100%; padding:9px 12px; border:1.5px solid #e0e0e0; border-radius:6px; font-size:13px; box-sizing:border-box; font-family:inherit;">
+            <button type="button" onclick="guardarDiagnostico()" style="width:100%; margin-top:10px; padding:9px 12px; background:#7494ec; color:#fff; border:none; border-radius:6px; font-size:14px; font-weight:600; cursor:pointer;">Guardar diagnóstico</button>
+            <p id="det-diag-msg" style="margin:10px 0 0; font-size:12px;"></p>
+          </div>
+
           <!-- Historial de cambios -->
           <div>
             <h4 style="margin: 0 0 10px; font-size: 14px; font-weight: 600; color: #333;">Historial de Cambios</h4>
@@ -440,11 +466,14 @@
     let PRODUCTOS = [];
 
     const STATUS = {
-      pendiente:  { label: 'Pendiente',  cls: 'pending' },
-      en_proceso: { label: 'En proceso', cls: 'in_progress' },
-      listo:      { label: 'Listo',      cls: 'completed' },
-      entregado:  { label: 'Entregado',  cls: 'completed' },
-      cancelado:  { label: 'Cancelado',  cls: 'issue' },
+      pendiente:      { label: 'Pendiente',      cls: 'pending' },
+      en_proceso:     { label: 'En proceso',     cls: 'in_progress' },
+      en_diagnostico: { label: 'En diagnóstico', cls: 'in_progress' },
+      en_reparacion:  { label: 'En reparación',  cls: 'in_progress' },
+      listo:          { label: 'Listo',          cls: 'completed' },
+      finalizado:     { label: 'Finalizado',     cls: 'completed' },
+      entregado:      { label: 'Entregado',      cls: 'completed' },
+      cancelado:      { label: 'Cancelado',      cls: 'issue' },
     };
 
     const AVATAR_CLASSES = ['c-blue', 'c-green', 'c-violet', 'c-amber', 'c-pink', 'c-teal'];
@@ -493,6 +522,10 @@
         const dispositivo = escapeHtml(o.servicio || '—');
         const causa = escapeHtml(o.descripcion || '—');
         const totalVal = (o.total !== null && o.total !== undefined) ? o.total : null;
+        const esRep = String(o.id).startsWith('R-');
+        const accion = esRep
+          ? `abrirDetallesReparacion('${String(o.id).replace('R-', '')}')`
+          : `abrirModalEditar('${o.id}', '${o.estado}', ${totalVal !== null ? totalVal : 'null'})`;
         return `
         <tr>
           <td class="id">#${o.id}</td>
@@ -504,7 +537,7 @@
           <td class="total" onclick="abrirModalEditar('${o.id}', '${o.estado}', ${totalVal !== null ? totalVal : 'null'})" title="Clic para editar">${formatearTotal(totalVal)}</td>
           <td class="date">${formatearFechaBD(o.creado_en)}</td>
           <td style="text-align:center;">
-            <button class="icon-btn" aria-label="Editar" onclick="abrirModalEditar('${o.id}', '${o.estado}', ${totalVal !== null ? totalVal : 'null'})">
+            <button class="icon-btn" aria-label="${esRep ? 'Ver detalle' : 'Editar'}" title="${esRep ? 'Ver detalle / diagnóstico' : 'Editar'}" onclick="${accion}">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="1"/><circle cx="12" cy="5" r="1"/><circle cx="12" cy="19" r="1"/></svg>
             </button>
           </td>
@@ -530,14 +563,27 @@
       renderPageInfo(orders);
     }
 
-    document.getElementById('search-input').addEventListener('input', e => {
-      const q = e.target.value.trim().toLowerCase();
-      render(q ? ORDERS.filter(o =>
-        String(o.id).includes(q) ||
+    // Filtros combinados: búsqueda (id/cliente/servicio) + estado + rango de fechas
+    function aplicarFiltros() {
+      const q      = document.getElementById('search-input').value.trim().toLowerCase();
+      const estado = document.getElementById('filtro-estado').value;
+      const desde  = document.getElementById('filtro-desde').value;
+      const hasta  = document.getElementById('filtro-hasta').value;
+      let lista = ORDERS;
+      if (q) lista = lista.filter(o =>
+        String(o.id).toLowerCase().includes(q) ||
         (o.cliente_nombre||'').toLowerCase().includes(q) ||
         (o.cliente_correo||'').toLowerCase().includes(q) ||
         (o.servicio||'').toLowerCase().includes(q)
-      ) : ORDERS);
+      );
+      if (estado) lista = lista.filter(o => o.estado === estado);
+      if (desde)  lista = lista.filter(o => o.creado_en && o.creado_en.slice(0, 10) >= desde);
+      if (hasta)  lista = lista.filter(o => o.creado_en && o.creado_en.slice(0, 10) <= hasta);
+      render(lista);
+    }
+    ['search-input', 'filtro-estado', 'filtro-desde', 'filtro-hasta'].forEach(id => {
+      const elem = document.getElementById(id);
+      elem.addEventListener(id === 'search-input' ? 'input' : 'change', aplicarFiltros);
     });
 
     // --- Cargar datos ---
@@ -696,6 +742,102 @@
         alert('No se pudo guardar el pedido: ' + err.message);
       }
     });
+
+    // --- Modal de detalles de reparación (estado + diagnóstico + historial) ---
+    let DETALLE_REP_ID = null;
+
+    async function abrirDetallesReparacion(repId) {
+      DETALLE_REP_ID = repId;
+      const modal = document.getElementById('modal-detalles-reparacion');
+      document.getElementById('det-rep-id').textContent = '#' + repId;
+      document.getElementById('det-msg').textContent = '';
+      document.getElementById('det-diag-msg').textContent = '';
+      document.getElementById('det-historial-container').innerHTML =
+        '<p style="color:#999;text-align:center;padding:20px 0;">Cargando...</p>';
+      modal.classList.add('activo');
+      try {
+        const res = await fetch(`/api/reparaciones/${repId}`);
+        const r = await res.json();
+        document.getElementById('det-cliente-nombre').textContent = r.cliente_nombre || '—';
+        document.getElementById('det-cliente-correo').textContent = r.cliente_correo || '';
+        document.getElementById('det-tipo').textContent = (r.equipo || '').split(' - ')[0] || '—';
+        document.getElementById('det-marca').textContent = r.marca || '—';
+        document.getElementById('det-modelo').textContent = r.modelo || '—';
+        document.getElementById('det-descripcion').textContent = r.descripcion || '—';
+        document.getElementById('det-estado-select').value = r.estado || 'pendiente';
+      } catch (e) { /* noop */ }
+      cargarDiagnosticoEnModal(repId);
+      cargarHistorialEnModal(repId);
+    }
+
+    function cerrarModalDetallesReparacion() {
+      document.getElementById('modal-detalles-reparacion').classList.remove('activo');
+      DETALLE_REP_ID = null;
+    }
+
+    async function actualizarEstadoDesdeDetalles() {
+      if (!DETALLE_REP_ID) return;
+      const estado = document.getElementById('det-estado-select').value;
+      const msg = document.getElementById('det-msg');
+      try {
+        const res = await fetch(`/api/reparaciones/${DETALLE_REP_ID}/estado`, {
+          method: 'PUT', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ estado, usuario_id: usuario.id })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Error');
+        msg.textContent = '✓ Estado actualizado'; msg.style.color = '#059669';
+        cargarHistorialEnModal(DETALLE_REP_ID);
+        cargarPedidos();
+      } catch (e) { msg.textContent = '✗ ' + e.message; msg.style.color = '#dc2626'; }
+    }
+
+    async function cargarHistorialEnModal(repId) {
+      const cont = document.getElementById('det-historial-container');
+      try {
+        const res = await fetch(`/api/reparaciones/${repId}/historial`);
+        const hist = await res.json();
+        if (!Array.isArray(hist) || hist.length === 0) {
+          cont.innerHTML = '<p style="color:#999;text-align:center;padding:20px 0;">Sin cambios registrados.</p>';
+          return;
+        }
+        cont.innerHTML = hist.map(h => `
+          <div style="padding:8px 0;border-bottom:1px solid #f0f0f0;">
+            <span style="font-weight:600;">${escapeHtml(h.estado_anterior || '—')} → ${escapeHtml(h.estado_nuevo)}</span><br>
+            <small style="color:#888;">${h.usuario_nombre ? escapeHtml(h.usuario_nombre) : 'Sistema'} · ${formatearFechaBD(h.creado_en)}</small>
+          </div>`).join('');
+      } catch (e) { cont.innerHTML = '<p style="color:#dc2626;">Error al cargar historial.</p>'; }
+    }
+
+    async function cargarDiagnosticoEnModal(repId) {
+      try {
+        const res = await fetch(`/api/reparaciones/${repId}/diagnostico`);
+        const d = await res.json();
+        document.getElementById('det-diag-hallazgos').value = (d && d.hallazgos) ? d.hallazgos : '';
+        document.getElementById('det-diag-recomendaciones').value = (d && d.recomendaciones) ? d.recomendaciones : '';
+        document.getElementById('det-diag-repuestos').value = (d && d.repuestos) ? d.repuestos : '';
+      } catch (e) { /* noop */ }
+    }
+
+    async function guardarDiagnostico() {
+      if (!DETALLE_REP_ID) return;
+      const msg = document.getElementById('det-diag-msg');
+      const hallazgos = document.getElementById('det-diag-hallazgos').value.trim();
+      if (hallazgos.length < 5) { msg.textContent = 'Los hallazgos son obligatorios (mínimo 5 caracteres).'; msg.style.color = '#dc2626'; return; }
+      try {
+        const res = await fetch(`/api/reparaciones/${DETALLE_REP_ID}/diagnostico`, {
+          method: 'PUT', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            hallazgos,
+            recomendaciones: document.getElementById('det-diag-recomendaciones').value.trim(),
+            repuestos: document.getElementById('det-diag-repuestos').value.trim()
+          })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Error');
+        msg.textContent = '✓ Diagnóstico guardado'; msg.style.color = '#059669';
+      } catch (e) { msg.textContent = '✗ ' + e.message; msg.style.color = '#dc2626'; }
+    }
   </script>
 
 </body>
