@@ -59,9 +59,9 @@
         <ul class="sidebar-menu">
             <li class="sidebar-menu-title">Principal</li>
             <li class="menu-item"><a href="admin.html" class="menu-link"><i class='bx bx-home-alt'></i><span>Inicio</span></a></li>
-            <li class="menu-item"><a href="Pedidos.html" class="menu-link"><i class='bx bx-store'></i><span>Pedidos</span></a></li>
-            <li class="menu-item"><a href="Pedidos.html" class="menu-link"><i class='bx bx-wrench'></i><span>Reparaciones</span></a></li>
+            <li class="menu-item"><a href="reparaciones.html" class="menu-link"><i class='bx bx-wrench'></i><span>Reparaciones</span></a></li>
             <li class="menu-item"><a href="servicios.html" class="menu-link active"><i class='bx bx-list-ul'></i><span>Servicios</span></a></li>
+            <li class="menu-item"><a href="clientes.html" class="menu-link"><i class='bx bx-group'></i><span>Clientes</span></a></li>
         </ul>
         <div class="sidebar-footer">
             <div class="sidebar-user">
@@ -153,6 +153,7 @@
         </div>
     </div>
 
+    <script src="ui-feedback.js"></script>
     <script>
         document.getElementById('avatar').textContent = usuario.nombre.charAt(0).toUpperCase();
         document.getElementById('nombreSidebar').textContent = usuario.nombre;
@@ -253,21 +254,30 @@
                 const data = await res.json();
                 if (!res.ok) throw new Error(data.error || 'Error al guardar');
                 cerrarModalServicio();
+                mostrarToast('Servicio guardado', 'ok');
                 cargarServicios();
             } catch (err) {
                 msg.textContent = err.message; msg.className = 'modal-msg error';
+                mostrarToast(err.message || 'Error al guardar', 'error');
             }
         });
 
-        async function cambiarActivo(id, activo) {
+        async function cambiarActivo(id, nuevo) {
+            const ok = await confirmarAccion({
+                titulo: nuevo ? 'Activar servicio' : 'Desactivar servicio',
+                mensaje: '¿Confirmas ' + (nuevo ? 'activar' : 'desactivar') + ' este servicio?',
+                textoConfirmar: 'Sí'
+            });
+            if (!ok) return;
             try {
                 await fetch(`/api/servicios/${id}/activo`, {
                     method: 'PUT',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ activo })
+                    body: JSON.stringify({ activo: nuevo })
                 });
+                mostrarToast('Servicio ' + (nuevo ? 'activado' : 'desactivado'), 'ok');
                 cargarServicios();
-            } catch (err) { alert('Error al cambiar estado del servicio'); }
+            } catch (err) { mostrarToast('Error al cambiar estado del servicio', 'error'); }
         }
 
         cargarServicios();
