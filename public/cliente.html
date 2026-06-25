@@ -45,8 +45,8 @@
         .modal-ventana {
             background: #fff;
             border-radius: 16px;
-            width: 100%;
-            max-width: 500px;
+            width: 94vw;
+            max-width: 640px;
             box-shadow: 0 25px 50px rgba(0, 0, 0, 0.25);
             overflow: hidden;
             transform: scale(0.95) translateY(10px);
@@ -97,46 +97,71 @@
         }
 
         .modal-cuerpo {
-            padding: 25px;
+            padding: 28px 30px;
         }
 
         .modal-cuerpo .campo {
-            margin-bottom: 18px;
+            margin-bottom: 20px;
+        }
+
+        /* Grilla responsive para Tipo / Marca / Modelo */
+        .campo-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 16px 18px;
+            margin-bottom: 20px;
+        }
+
+        .campo-grid .campo {
+            margin-bottom: 0;
+        }
+
+        @media (max-width: 560px) {
+            .campo-grid {
+                grid-template-columns: 1fr;
+            }
+            .modal-cuerpo {
+                padding: 22px 20px;
+            }
         }
 
         .modal-cuerpo label {
             display: block;
-            font-size: 13px;
+            font-size: 13.5px;
             font-weight: 600;
-            color: #444;
-            margin-bottom: 6px;
+            color: #3a3a3a;
+            margin-bottom: 7px;
         }
 
         .modal-cuerpo input,
         .modal-cuerpo textarea,
         .modal-cuerpo select {
             width: 100%;
-            padding: 11px 14px;
+            padding: 12px 15px;
             border: 1.5px solid #e0e0e0;
-            border-radius: 8px;
-            font-size: 14px;
+            border-radius: 9px;
+            font-size: 14.5px;
             font-family: inherit;
             color: #333;
-            transition: border-color 0.2s;
+            transition: border-color 0.2s, box-shadow 0.2s;
             outline: none;
             box-sizing: border-box;
+            background: #fafbff;
         }
 
         .modal-cuerpo input:focus,
         .modal-cuerpo textarea:focus,
         .modal-cuerpo select:focus {
             border-color: #7494ec;
+            box-shadow: 0 0 0 3px rgba(116, 148, 236, 0.15);
+            background: #fff;
         }
 
         .modal-cuerpo textarea {
             resize: vertical;
-            min-height: 90px;
+            min-height: 120px;
             font-family: inherit;
+            line-height: 1.5;
         }
 
         .modal-footer {
@@ -260,7 +285,7 @@
         <div class="hero">
             <div class="hero-text">
                 <h1 id="bienvenida"></h1>
-                <p>Gestiona tus reparaciones y pedidos desde aquí.</p>
+                <p>Gestiona tus reparaciones desde aquí.</p>
             </div>
             <i class='bx bx-user-circle hero-icon'></i>
         </div>
@@ -272,12 +297,12 @@
         </h2>
 
         <div class="grid-tarjetas">
-            <a href="pedidosCliente.html" class="tarjeta">
+            <a href="reparacionesCliente.html" class="tarjeta">
                 <div class="tarjeta-icono">
-                    <i class='bx bx-package'></i>
+                    <i class='bx bx-wrench'></i>
                 </div>
-                <h3>Mis pedidos</h3>
-                <p>Revisa el estado de tus pedidos y reparaciones.</p>
+                <h3>Mis reparaciones</h3>
+                <p>Revisa el estado y diagnóstico de tus reparaciones.</p>
             </a>
 
             <!-- Esta tarjeta ahora abre el modal -->
@@ -318,10 +343,6 @@
                     <label>Tipo de cuenta</label>
                     <span id="infoRol"></span>
                 </div>
-                <div class="info-item">
-                    <label>ID de cliente</label>
-                    <span id="infoId"></span>
-                </div>
             </div>
         </div>
     </div>
@@ -344,18 +365,22 @@
                         <label>Servicio solicitado</label>
                         <div id="repServicioNombre" class="servicio-elegido">—</div>
                     </div>
-                    <div class="campo">
-                        <label for="repTipo">Tipo de dispositivo *</label>
-                        <input type="text" id="repTipo" placeholder="Ej: Computador, Teléfono, Tablet...">
+
+                    <div class="campo-grid">
+                        <div class="campo">
+                            <label for="repTipo">Tipo de dispositivo *</label>
+                            <input type="text" id="repTipo" placeholder="Ej: Computador, Teléfono, Tablet...">
+                        </div>
+                        <div class="campo">
+                            <label for="repMarca">Marca *</label>
+                            <select id="repMarca"><option value="">Selecciona una marca…</option></select>
+                        </div>
+                        <div class="campo">
+                            <label for="repModelo">Modelo *</label>
+                            <select id="repModelo" disabled><option value="">Elige primero una marca…</option></select>
+                        </div>
                     </div>
-                    <div class="campo">
-                        <label for="repMarca">Marca *</label>
-                        <select id="repMarca"><option value="">Selecciona una marca…</option></select>
-                    </div>
-                    <div class="campo">
-                        <label for="repModelo">Modelo *</label>
-                        <select id="repModelo" disabled><option value="">Elige primero una marca…</option></select>
-                    </div>
+
                     <div class="campo">
                         <label for="repDescripcion">Descripción del problema *</label>
                         <textarea id="repDescripcion" placeholder="Cuéntanos qué le pasa..."></textarea>
@@ -428,7 +453,6 @@
         document.getElementById('infoNombre').textContent = nombre;
         document.getElementById('infoCorreo').textContent = usuarioCliente.correo;
         document.getElementById('infoRol').textContent = usuarioCliente.rol === 'cliente' ? 'Cliente' : usuarioCliente.rol;
-        document.getElementById('infoId').textContent = '#' + usuarioCliente.id;
 
         async function cerrarSesion() {
             try { await fetch('/api/logout', { method: 'POST' }); } catch (e) { /* noop */ }
@@ -591,11 +615,11 @@
                 mensaje.textContent = `✓ Solicitud enviada (ID #${data.id})`;
                 mensaje.className = 'modal-mensaje ok';
                 form.reset();
-                // Guardamos el id para forzar refresco / destacar en la página de pedidos
+                // Guardamos el id para forzar refresco / destacar en la página de reparaciones
                 try { sessionStorage.setItem('nuevaReparacionId', String(data.id)); } catch (e) { /* noop */ }
                 setTimeout(() => {
                     cerrarModalReparacion();
-                    window.location.href = 'pedidosCliente.html';
+                    window.location.href = 'reparacionesCliente.html';
                 }, 1200);
             } else {
                 throw new Error(data.error || 'Error al enviar');
